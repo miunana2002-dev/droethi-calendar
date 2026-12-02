@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ななの服薬カレンダー</title>
+  <title>ドロエチ服薬カレンダー</title>
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
     body {
@@ -62,6 +62,8 @@
       background: #f0f2f5;
       cursor: pointer;
       user-select: none;
+      position: relative;
+      box-sizing: border-box;
     }
     .day.empty { background: transparent; cursor: default; }
     .day.today { outline: 2px solid #06c755; font-weight: bold; }
@@ -70,6 +72,18 @@
     .st-2 { background: #f8d7da; color: #721c24; }
     .st-3 { background: #e2e3e5; color: #383d41; }
     .st-4 { background: #ffeeba; color: #856404; }
+    /* 休薬予定（出血予測期間）のスタイル */
+    .planned-rest {
+      background: #fff5f5;
+      border: 1.5px dashed #e57373;
+      color: #c62828;
+    }
+    .sub-tag {
+      font-size: 9px;
+      line-height: 1.1;
+      margin-top: 2px;
+      font-weight: bold;
+    }
     .legend {
       display: flex;
       flex-wrap: wrap;
@@ -108,12 +122,11 @@
       font-weight: bold;
       cursor: pointer;
     }
-    .loading { text-align: center; color: #666; font-size: 13px; }
   </style>
 </head>
 <body>
   <div class="card">
-    <h1>ななの服薬カレンダー</h1>
+    <h1>ドロエチ服薬カレンダー</h1>
     <div id="statusSummary" class="status-box">読み込み中...</div>
   </div>
 
@@ -129,6 +142,7 @@
       <span class="st-2">服用＋出血</span>
       <span class="st-3">休薬</span>
       <span class="st-4">出血のみ</span>
+      <span class="planned-rest">休薬予定（出血期間）</span>
     </div>
   </div>
 
@@ -148,9 +162,11 @@
     // ▼ ここをご自身の値に書き換えてください ▼
     const LIFF_ID = '2012808447-8fLoz9Wv';
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbzN2zIl4xcSsfM9E8GicNXuEVNDE9pdio3ZCgb_M5fCALLjUw8D2j4ToRfPz9GUffOZ/exec';
+
     // ▲ ここまで ▲
 
     let records = {}; // { "YYYY-MM-DD": status }
+    let plannedRestDates = new Set(); // 休薬予定（出血期間）の日付セット
     let currentYear = new Date().getFullYear();
     let currentMonth = new Date().getMonth(); // 0-11
     let selectedDate = '';
@@ -203,19 +219,23 @@
       renderAll();
     }
 
-    function renderAll() {
-      renderSummary();
-      renderCalendar();
+    function addDays(dateStr, days) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      dt.setDate(dt.getDate() + days);
+      return formatDate(dt);
     }
 
-    function renderSummary() {
+    function calculateCycleState() {
       const dates = Object.keys(records).filter(d => records[d] > 0).sort();
       let consecutiveTake = 0;
       let consecutiveBleedAfter24 = 0;
       let restDays = 0;
+      let lastRecordedDate = '';
 
       for (const d of dates) {
         const st = records[d];
+        lastRecordedDate = d;
         if (st === 1 || st === 2) {
           consecutiveTake++;
           restDays = 0;
@@ -233,15 +253,41 @@
         }
       }
 
+      plannedRestDates = new Set();
+      if (lastRecordedDate) {
+        if (restDays > 0 && restDays < 4) {
+          // すでに休薬に入っている場合、残り日数を休薬予定として表示
+          const remaining = 4 - restDays;
+          for (let i = 1; i <= remaining; i++) {
+            plannedRestDates.add(addDays(lastRecordedDate, i));
+          }
+        } else if (consecutiveTake >= 120 || consecutiveBleedAfter24 >= 3) {
+          // 休薬条件を満たした場合、翌日から4日間を休薬予定（出血期間）として表示
+          for (let i = 1; i <= 4; i++) {
+            plannedRestDates.add(addDays(lastRecordedDate, i));
+          }
+        }
+      }
+
+      return { consecutiveTake, consecutiveBleedAfter24, restDays };
+    }
+
+    function renderAll() {
+      const state = calculateCycleState();
+      renderSummary(state);
+      renderCalendar();
+    }
+
+    function renderSummary({ consecutiveTake, consecutiveBleedAfter24, restDays }) {
       let html = `現在の連続服用日数：<strong>${consecutiveTake}日目</strong>`;
       if (restDays > 0 && restDays < 4) {
-        html += `<br>現在休薬中：<strong>${restDays}日目 / 4日間</strong>`;
+        html += `<br>現在休薬中：<strong>${restDays}日目 / 4日間</strong>（残り${4 - restDays}日後に服用再開）`;
       }
       if (consecutiveTake >= 120) {
-        html += `<div class="alert">120日連続服用に達しました。4日間の休薬に入ってください。</div>`;
+        html += `<div class="alert">120日連続服用に達しました。カレンダーの「休薬予定（4日間）」に従って休薬してください。</div>`;
       } else if (consecutiveBleedAfter24 >= 3) {
-        html += `<div class="alert">25日目以降で3日連続の出血がありました。4日間の休薬に入ってください。</div>`;
-      } else if (consecutiveTake < 24) {
+        html += `<div class="alert">25日目以降で3日連続の出血がありました。カレンダーの「休薬予定（4日間）」に従って休薬してください。</div>`;
+      } else if (consecutiveTake < 24 && restDays === 0) {
         html += `<br><span style="font-size:12px;color:#666;">※24日目までは出血があっても休薬せず服用を続けます。</span>`;
       }
       document.getElementById('statusSummary').innerHTML = html;
@@ -272,9 +318,24 @@
       for (let d = 1; d <= lastDate; d++) {
         const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
         const st = records[dateStr] || 0;
+        const isPlannedRest = !st && plannedRestDates.has(dateStr);
+
         const cell = document.createElement('div');
-        cell.className = 'day' + (st ? ` st-${st}` : '') + (dateStr === todayStr ? ' today' : '');
-        cell.textContent = d;
+        cell.className = 'day'
+          + (st ? ` st-${st}` : '')
+          + (isPlannedRest ? ' planned-rest' : '')
+          + (dateStr === todayStr ? ' today' : '');
+
+        if (isPlannedRest) {
+          cell.innerHTML = `<span>${d}</span><span class="sub-tag">休薬予定</span>`;
+        } else if (st === 3) {
+          cell.innerHTML = `<span>${d}</span><span class="sub-tag">休薬</span>`;
+        } else if (st === 4) {
+          cell.innerHTML = `<span>${d}</span><span class="sub-tag">出血</span>`;
+        } else {
+          cell.textContent = d;
+        }
+
         cell.onclick = () => openModal(dateStr);
         grid.appendChild(cell);
       }
