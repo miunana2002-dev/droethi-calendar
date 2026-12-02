@@ -21,15 +21,26 @@
       box-shadow: 0 2px 6px rgba(0,0,0,0.06);
     }
     h1 { font-size: 18px; margin: 0 0 8px; }
-    .status-box { font-size: 14px; line-height: 1.6; }
+    .status-box { font-size: 14px; line-height: 1.7; }
+    .rest-badge {
+      display: inline-block;
+      background: #fce4ec;
+      color: #c2185b;
+      border: 1px solid #f48fb1;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: bold;
+      margin-top: 6px;
+    }
     .alert {
-      background: #fff3cd;
-      border-left: 4px solid #f0ad4e;
+      background: #ffebee;
+      border-left: 4px solid #e53935;
       padding: 10px 12px;
       border-radius: 6px;
       margin-top: 8px;
       font-weight: bold;
-      color: #856404;
+      color: #b71c1c;
     }
     .cal-header {
       display: flex;
@@ -62,7 +73,6 @@
       background: #f0f2f5;
       cursor: pointer;
       user-select: none;
-      position: relative;
       box-sizing: border-box;
     }
     .day.empty { background: transparent; cursor: default; }
@@ -70,13 +80,20 @@
     /* 1: 服用, 2: 服用+出血, 3: 休薬, 4: 出血のみ */
     .st-1 { background: #d4edda; color: #155724; }
     .st-2 { background: #f8d7da; color: #721c24; }
-    .st-3 { background: #e2e3e5; color: #383d41; }
+    .st-3 { background: #f3e5f5; color: #6a1b9a; border: 1px solid #ce93d8; }
     .st-4 { background: #ffeeba; color: #856404; }
-    /* 休薬予定（出血予測期間）のスタイル */
-    .planned-rest {
-      background: #fff5f5;
-      border: 1.5px dashed #e57373;
-      color: #c62828;
+    /* 休薬期間（確定・出血期間） */
+    .planned-rest-urgent {
+      background: #fce4ec;
+      border: 2px solid #e91e63;
+      color: #ad1457;
+      font-weight: bold;
+    }
+    /* 休薬期間（最大120日目の目安） */
+    .planned-rest-future {
+      background: #fff3e0;
+      border: 1.5px dashed #fb8c00;
+      color: #e65100;
     }
     .sub-tag {
       font-size: 9px;
@@ -87,12 +104,12 @@
     .legend {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
-      font-size: 12px;
-      margin-top: 10px;
+      gap: 6px;
+      font-size: 11px;
+      margin-top: 12px;
     }
     .legend span {
-      padding: 3px 8px;
+      padding: 3px 7px;
       border-radius: 4px;
     }
     .modal-bg {
@@ -140,9 +157,10 @@
     <div class="legend">
       <span class="st-1">服用</span>
       <span class="st-2">服用＋出血</span>
-      <span class="st-3">休薬</span>
+      <span class="st-3">休薬済</span>
       <span class="st-4">出血のみ</span>
-      <span class="planned-rest">休薬予定（出血期間）</span>
+      <span class="planned-rest-urgent">休薬期間（確定）</span>
+      <span class="planned-rest-future">休薬目安（120日後）</span>
     </div>
   </div>
 
@@ -159,16 +177,16 @@
   </div>
 
   <script>
-    // ▼ ここをご自身の値に書き換えてください ▼
+    // ください ▼
     const LIFF_ID = '2012808447-8fLoz9Wv';
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbzN2zIl4xcSsfM9E8GicNXuEVNDE9pdio3ZCgb_M5fCALLjUw8D2j4ToRfPz9GUffOZ/exec';
-
-    // ▲ ここまで ▲
+ // ▲ ここまで ▲
 
     let records = {}; // { "YYYY-MM-DD": status }
-    let plannedRestDates = new Set(); // 休薬予定（出血期間）の日付セット
+    let urgentRestDates = new Set(); // 確定した休薬期間（出血期間）
+    let futureRestDates = new Set(); // 120日連続時の休薬目安期間
     let currentYear = new Date().getFullYear();
-    let currentMonth = new Date().getMonth(); // 0-11
+    let currentMonth = new Date().getMonth();
     let selectedDate = '';
 
     async function init() {
@@ -226,6 +244,11 @@
       return formatDate(dt);
     }
 
+    function formatShortJP(dateStr) {
+      const [, m, d] = dateStr.split('-').map(Number);
+      return `${m}/${d}`;
+    }
+
     function calculateCycleState() {
       const dates = Object.keys(records).filter(d => records[d] > 0).sort();
       let consecutiveTake = 0;
@@ -253,23 +276,40 @@
         }
       }
 
-      plannedRestDates = new Set();
-      if (lastRecordedDate) {
-        if (restDays > 0 && restDays < 4) {
-          // すでに休薬に入っている場合、残り日数を休薬予定として表示
-          const remaining = 4 - restDays;
-          for (let i = 1; i <= remaining; i++) {
-            plannedRestDates.add(addDays(lastRecordedDate, i));
-          }
-        } else if (consecutiveTake >= 120 || consecutiveBleedAfter24 >= 3) {
-          // 休薬条件を満たした場合、翌日から4日間を休薬予定（出血期間）として表示
-          for (let i = 1; i <= 4; i++) {
-            plannedRestDates.add(addDays(lastRecordedDate, i));
-          }
+      urgentRestDates = new Set();
+      futureRestDates = new Set();
+      let restRangeText = '';
+
+      const baseDate = lastRecordedDate || formatDate(new Date());
+
+      if (restDays > 0 && restDays < 4) {
+        // 現在休薬期間中
+        const remaining = 4 - restDays;
+        const endRest = addDays(baseDate, remaining);
+        for (let i = 1; i <= remaining; i++) {
+          urgentRestDates.add(addDays(baseDate, i));
         }
+        restRangeText = `〜${formatShortJP(endRest)}まで休薬期間（${formatShortJP(addDays(endRest, 1))}から服用再開）`;
+      } else if (consecutiveTake >= 120 || consecutiveBleedAfter24 >= 3) {
+        // 休薬条件に到達（確定した休薬期間）
+        const startRest = addDays(baseDate, 1);
+        const endRest = addDays(baseDate, 4);
+        for (let i = 1; i <= 4; i++) {
+          urgentRestDates.add(addDays(baseDate, i));
+        }
+        restRangeText = `${formatShortJP(startRest)}〜${formatShortJP(endRest)}（4日間）`;
+      } else if (consecutiveTake > 0) {
+        // 最大120日目までの残日数から、将来の休薬目安期間を先読み計算
+        const daysUntil120 = 120 - consecutiveTake;
+        const startRest = addDays(baseDate, daysUntil120 + 1);
+        const endRest = addDays(baseDate, daysUntil120 + 4);
+        for (let i = 1; i <= 4; i++) {
+          futureRestDates.add(addDays(baseDate, daysUntil120 + i));
+        }
+        restRangeText = `最大120日後の休薬目安：${formatShortJP(startRest)}〜${formatShortJP(endRest)}`;
       }
 
-      return { consecutiveTake, consecutiveBleedAfter24, restDays };
+      return { consecutiveTake, consecutiveBleedAfter24, restDays, restRangeText };
     }
 
     function renderAll() {
@@ -278,15 +318,18 @@
       renderCalendar();
     }
 
-    function renderSummary({ consecutiveTake, consecutiveBleedAfter24, restDays }) {
-      let html = `現在の連続服用日数：<strong>${consecutiveTake}日目</strong>`;
+    function renderSummary({ consecutiveTake, consecutiveBleedAfter24, restDays, restRangeText }) {
+      let html = `現在の連続服用日数：<strong>${consecutiveTake}日目</strong> / 最大120日`;
       if (restDays > 0 && restDays < 4) {
-        html += `<br>現在休薬中：<strong>${restDays}日目 / 4日間</strong>（残り${4 - restDays}日後に服用再開）`;
+        html += `<br>現在休薬中：<strong>${restDays}日目 / 4日間</strong>`;
+      }
+      if (restRangeText) {
+        html += `<br><span class="rest-badge">休薬期間（出血目安）：${restRangeText}</span>`;
       }
       if (consecutiveTake >= 120) {
-        html += `<div class="alert">120日連続服用に達しました。カレンダーの「休薬予定（4日間）」に従って休薬してください。</div>`;
+        html += `<div class="alert">120日連続服用に達しました。ピンク色の「休薬期間（4日間）」に従って休薬してください。</div>`;
       } else if (consecutiveBleedAfter24 >= 3) {
-        html += `<div class="alert">25日目以降で3日連続の出血がありました。カレンダーの「休薬予定（4日間）」に従って休薬してください。</div>`;
+        html += `<div class="alert">25日目以降で3日連続の出血がありました。ピンク色の「休薬期間（4日間）」に従って休薬してください。</div>`;
       } else if (consecutiveTake < 24 && restDays === 0) {
         html += `<br><span style="font-size:12px;color:#666;">※24日目までは出血があっても休薬せず服用を続けます。</span>`;
       }
@@ -318,18 +361,22 @@
       for (let d = 1; d <= lastDate; d++) {
         const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
         const st = records[dateStr] || 0;
-        const isPlannedRest = !st && plannedRestDates.has(dateStr);
+        const isUrgentRest = !st && urgentRestDates.has(dateStr);
+        const isFutureRest = !st && !isUrgentRest && futureRestDates.has(dateStr);
 
         const cell = document.createElement('div');
         cell.className = 'day'
           + (st ? ` st-${st}` : '')
-          + (isPlannedRest ? ' planned-rest' : '')
+          + (isUrgentRest ? ' planned-rest-urgent' : '')
+          + (isFutureRest ? ' planned-rest-future' : '')
           + (dateStr === todayStr ? ' today' : '');
 
-        if (isPlannedRest) {
-          cell.innerHTML = `<span>${d}</span><span class="sub-tag">休薬予定</span>`;
+        if (isUrgentRest) {
+          cell.innerHTML = `<span>${d}</span><span class="sub-tag">休薬期間</span>`;
+        } else if (isFutureRest) {
+          cell.innerHTML = `<span>${d}</span><span class="sub-tag">休薬目安</span>`;
         } else if (st === 3) {
-          cell.innerHTML = `<span>${d}</span><span class="sub-tag">休薬</span>`;
+          cell.innerHTML = `<span>${d}</span><span class="sub-tag">休薬済</span>`;
         } else if (st === 4) {
           cell.innerHTML = `<span>${d}</span><span class="sub-tag">出血</span>`;
         } else {
