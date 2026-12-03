@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ドロエチ服薬カレンダー</title>
+  <title>ななの服薬カレンダー</title>
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
     body {
@@ -11,25 +11,25 @@
       background: #f6f7f9;
       color: #222;
       margin: 0;
-      padding: 16px;
+      padding: 14px;
     }
     .card {
       background: #fff;
       border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 14px;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
     }
-    h1 { font-size: 18px; margin: 0 0 8px; }
-    .status-box { font-size: 14px; line-height: 1.7; }
+    h1 { font-size: 17px; margin: 0 0 8px; }
+    .status-box { font-size: 14px; line-height: 1.65; }
     .rest-badge {
       display: inline-block;
       background: #fce4ec;
       color: #c2185b;
       border: 1px solid #f48fb1;
-      padding: 4px 10px;
+      padding: 3px 9px;
       border-radius: 6px;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: bold;
       margin-top: 6px;
     }
@@ -38,33 +38,39 @@
       background: #e3f2fd;
       color: #1565c0;
       border: 1px solid #90caf9;
-      padding: 4px 10px;
+      padding: 3px 9px;
       border-radius: 6px;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: bold;
       margin-top: 6px;
     }
     .alert {
       background: #ffebee;
       border-left: 4px solid #e53935;
-      padding: 10px 12px;
+      padding: 9px 11px;
       border-radius: 6px;
       margin-top: 8px;
       font-weight: bold;
+      font-size: 13px;
       color: #b71c1c;
     }
     .cal-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
     .cal-header button {
       background: #eee;
       border: none;
       padding: 6px 12px;
       border-radius: 6px;
-      font-size: 14px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .cal-header button:disabled {
+      opacity: 0.4;
+      cursor: default;
     }
     .grid {
       display: grid;
@@ -74,7 +80,7 @@
     }
     .dow { font-size: 12px; color: #666; padding: 4px 0; }
     .day {
-      aspect-ratio: 1 / 1;
+      height: 46px;
       border-radius: 8px;
       display: flex;
       flex-direction: column;
@@ -88,50 +94,17 @@
     }
     .day.empty { background: transparent; cursor: default; }
     .day.today { outline: 2px solid #06c755; font-weight: bold; }
-    /* 1: 服用, 2: 服用+出血, 3: 休薬, 4: 出血のみ */
     .st-1 { background: #d4edda; color: #155724; }
     .st-2 { background: #f8d7da; color: #721c24; }
     .st-3 { background: #f3e5f5; color: #6a1b9a; border: 1px solid #ce93d8; }
     .st-4 { background: #ffeeba; color: #856404; }
-    /* 25日目（出血休薬ルール解禁日） */
-    .milestone-25 {
-      border: 2px dashed #1976d2;
-    }
-    .milestone-25-future {
-      background: #e3f2fd;
-      border: 1.5px dashed #1976d2;
-      color: #0d47a1;
-    }
-    /* 休薬期間（確定・出血期間） */
-    .planned-rest-urgent {
-      background: #fce4ec;
-      border: 2px solid #e91e63;
-      color: #ad1457;
-      font-weight: bold;
-    }
-    /* 休薬期間（最大120日目の目安） */
-    .planned-rest-future {
-      background: #fff3e0;
-      border: 1.5px dashed #fb8c00;
-      color: #e65100;
-    }
-    .sub-tag {
-      font-size: 9px;
-      line-height: 1.1;
-      margin-top: 2px;
-      font-weight: bold;
-    }
-    .legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      font-size: 11px;
-      margin-top: 12px;
-    }
-    .legend span {
-      padding: 3px 7px;
-      border-radius: 4px;
-    }
+    .milestone-25 { border: 2px dashed #1976d2; }
+    .milestone-25-future { background: #e3f2fd; border: 1.5px dashed #1976d2; color: #0d47a1; }
+    .planned-rest-urgent { background: #fce4ec; border: 2px solid #e91e63; color: #ad1457; font-weight: bold; }
+    .planned-rest-future { background: #fff3e0; border: 1.5px dashed #fb8c00; color: #e65100; }
+    .sub-tag { font-size: 9px; line-height: 1.1; margin-top: 1px; font-weight: bold; }
+    .legend { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; margin-top: 10px; }
+    .legend span { padding: 3px 7px; border-radius: 4px; }
     .modal-bg {
       display: none;
       position: fixed;
@@ -143,19 +116,19 @@
     }
     .modal {
       background: #fff;
-      padding: 20px;
+      padding: 18px;
       border-radius: 12px;
       width: 85%;
-      max-width: 340px;
+      max-width: 320px;
     }
     .modal button {
       display: block;
       width: 100%;
-      margin: 8px 0;
-      padding: 12px;
+      margin: 7px 0;
+      padding: 11px;
       border: none;
       border-radius: 8px;
-      font-size: 15px;
+      font-size: 14px;
       font-weight: bold;
       cursor: pointer;
     }
@@ -169,9 +142,9 @@
 
   <div class="card">
     <div class="cal-header">
-      <button onclick="changeMonth(-1)">◀ 前月</button>
+      <button id="prevBtn" onclick="changeMonth(-1)">◀ 前月</button>
       <strong id="monthLabel"></strong>
-      <button onclick="changeMonth(1)">次月 ▶</button>
+      <button id="nextBtn" onclick="changeMonth(1)">次月 ▶</button>
     </div>
     <div class="grid" id="calendarGrid"></div>
     <div class="legend">
@@ -179,16 +152,16 @@
       <span class="st-2">服用＋出血</span>
       <span class="st-3">休薬済</span>
       <span class="st-4">出血のみ</span>
-      <span class="milestone-25-future">25日目（出血ルール開始）</span>
+      <span class="milestone-25-future">25日目</span>
       <span class="planned-rest-urgent">休薬期間（確定）</span>
       <span class="planned-rest-future">休薬目安（120日後）</span>
     </div>
   </div>
 
-  <div class="modal-bg" id="modalBg" onclick="closeModal(event)">
+  <div class="modal-bg" id="modalBg" onclick="closeModal()">
     <div class="modal" onclick="event.stopPropagation()">
       <strong id="modalDateLabel"></strong>
-      <p style="font-size:13px;color:#555;">記録する状態を選んでください</p>
+      <p style="font-size:13px;color:#555;margin:6px 0 10px;">記録する状態を選んでください</p>
       <button class="st-1" onclick="saveStatus(1)">服用した</button>
       <button class="st-2" onclick="saveStatus(2)">服用した＋出血あり</button>
       <button class="st-3" onclick="saveStatus(3)">休薬日</button>
@@ -198,40 +171,60 @@
   </div>
 
   <script>
-    // ください ▼
     const LIFF_ID = '2012808447-8fLoz9Wv';
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbzN2zIl4xcSsfM9E8GicNXuEVNDE9pdio3ZCgb_M5fCALLjUw8D2j4ToRfPz9GUffOZ/exec';
-// ▲ ここまで ▲
 
-    let records = {}; // { "YYYY-MM-DD": status }
-    let urgentRestDates = new Set(); // 確定した休薬期間（出血期間）
-    let futureRestDates = new Set(); // 120日連続時の休薬目安期間
-    let day25DateStr = '';           // 現在のサイクルの25日目にあたる日付
-    let currentYear = new Date().getFullYear();
-    let currentMonth = new Date().getMonth();
+    const now = new Date();
+    const minYear = now.getFullYear() - 1;
+    const maxYear = now.getFullYear() + 3;
+
+    let records = {};
+    let urgentRestDates = new Set();
+    let futureRestDates = new Set();
+    let day25DateStr = '';
+    let currentYear = now.getFullYear();
+    let currentMonth = now.getMonth();
     let selectedDate = '';
 
+    function formatDate(dt) {
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    }
+
+    function addDays(dateStr, days) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      return formatDate(new Date(y, m - 1, d + days));
+    }
+
+    function formatShortJP(dateStr) {
+      const [, m, d] = dateStr.split('-').map(Number);
+      return `${m}/${d}`;
+    }
+
     async function init() {
-      try {
-        await liff.init({ liffId: LIFF_ID });
-      } catch (e) {
-        console.warn('LIFF init skipped or failed:', e);
+      if (typeof liff !== 'undefined' && LIFF_ID) {
+        Promise.race([
+          liff.init({ liffId: LIFF_ID }),
+          new Promise(resolve => setTimeout(resolve, 2500))
+        ]).catch(() => {});
       }
       await fetchRecords();
     }
 
     async function fetchRecords() {
       try {
-        const res = await fetch(GAS_URL);
+        const res = await fetch(GAS_URL, { cache: 'no-store' });
         const json = await res.json();
         if (json.status === 'ok' && Array.isArray(json.data)) {
-          records = {};
-          json.data.forEach(row => {
-            if (row.date) records[row.date] = Number(row.status);
-          });
+          const nextRecords = {};
+          for (let i = 0; i < json.data.length; i++) {
+            const row = json.data[i];
+            if (row && row.date) nextRecords[String(row.date).slice(0, 10)] = Number(row.status);
+          }
+          records = nextRecords;
         }
       } catch (e) {
-        document.getElementById('statusSummary').textContent = 'データの取得に失敗しました。GASのURLを確認してください。';
+        document.getElementById('statusSummary').textContent = 'データの取得に失敗しました。GASのURLや公開設定を確認してください。';
+        return;
       }
       renderAll();
     }
@@ -248,27 +241,17 @@
         });
         const json = await res.json();
         if (json.status === 'ok' && Array.isArray(json.data)) {
-          records = {};
-          json.data.forEach(row => {
-            if (row.date) records[row.date] = Number(row.status);
-          });
+          const nextRecords = {};
+          for (let i = 0; i < json.data.length; i++) {
+            const row = json.data[i];
+            if (row && row.date) nextRecords[String(row.date).slice(0, 10)] = Number(row.status);
+          }
+          records = nextRecords;
         }
       } catch (e) {
         alert('保存エラー: ' + e);
       }
       renderAll();
-    }
-
-    function addDays(dateStr, days) {
-      const [y, m, d] = dateStr.split('-').map(Number);
-      const dt = new Date(y, m - 1, d);
-      dt.setDate(dt.getDate() + days);
-      return formatDate(dt);
-    }
-
-    function formatShortJP(dateStr) {
-      const [, m, d] = dateStr.split('-').map(Number);
-      return `${m}/${d}`;
     }
 
     function calculateCycleState() {
@@ -279,15 +262,14 @@
       let lastRecordedDate = '';
       let currentCycleDay25 = '';
 
-      for (const d of dates) {
+      for (let i = 0; i < dates.length; i++) {
+        const d = dates[i];
         const st = records[d];
         lastRecordedDate = d;
         if (st === 1 || st === 2) {
           consecutiveTake++;
           restDays = 0;
-          if (consecutiveTake === 25) {
-            currentCycleDay25 = d;
-          }
+          if (consecutiveTake === 25) currentCycleDay25 = d;
           if (consecutiveTake >= 25 && st === 2) {
             consecutiveBleedAfter24++;
           } else {
@@ -304,3 +286,157 @@
       }
 
       urgentRestDates = new Set();
+      futureRestDates = new Set();
+      day25DateStr = '';
+      let restRangeText = '';
+      let day25Text = '';
+      const baseDate = lastRecordedDate || formatDate(new Date());
+
+      if (restDays < 4 && consecutiveTake > 0) {
+        if (currentCycleDay25) {
+          day25DateStr = currentCycleDay25;
+          day25Text = `25日目到達済（${formatShortJP(day25DateStr)}〜出血3日連続で休薬可）`;
+        } else if (consecutiveTake < 25) {
+          const daysUntil25 = 25 - consecutiveTake;
+          day25DateStr = addDays(baseDate, daysUntil25);
+          day25Text = `25日目予定：${formatShortJP(day25DateStr)}（あと${daysUntil25}日）`;
+        }
+      }
+
+      if (restDays > 0 && restDays < 4) {
+        const remaining = 4 - restDays;
+        const endRest = addDays(baseDate, remaining);
+        for (let i = 1; i <= remaining; i++) urgentRestDates.add(addDays(baseDate, i));
+        restRangeText = `〜${formatShortJP(endRest)}まで休薬期間（${formatShortJP(addDays(endRest, 1))}から再開）`;
+      } else if (consecutiveTake >= 120 || consecutiveBleedAfter24 >= 3) {
+        const startRest = addDays(baseDate, 1);
+        const endRest = addDays(baseDate, 4);
+        for (let i = 1; i <= 4; i++) urgentRestDates.add(addDays(baseDate, i));
+        restRangeText = `${formatShortJP(startRest)}〜${formatShortJP(endRest)}（4日間）`;
+      } else if (consecutiveTake > 0 && consecutiveTake < 120) {
+        const daysUntil120 = 120 - consecutiveTake;
+        const startRest = addDays(baseDate, daysUntil120 + 1);
+        const endRest = addDays(baseDate, daysUntil120 + 4);
+        for (let i = 1; i <= 4; i++) futureRestDates.add(addDays(baseDate, daysUntil120 + i));
+        restRangeText = `最大120日後の休薬目安：${formatShortJP(startRest)}〜${formatShortJP(endRest)}`;
+      }
+
+      return { consecutiveTake, consecutiveBleedAfter24, restDays, restRangeText, day25Text };
+    }
+
+    function renderAll() {
+      const state = calculateCycleState();
+      renderSummary(state);
+      renderCalendar();
+    }
+
+    function renderSummary({ consecutiveTake, consecutiveBleedAfter24, restDays, restRangeText, day25Text }) {
+      let html = `現在の連続服用日数：<strong>${consecutiveTake}日目</strong> / 最大120日`;
+      if (restDays > 0 && restDays < 4) {
+        html += `<br>現在休薬中：<strong>${restDays}日目 / 4日間</strong>`;
+      }
+      if (day25Text && restDays === 0) {
+        html += `<br><span class="day25-badge">${day25Text}</span>`;
+      }
+      if (restRangeText) {
+        html += `<br><span class="rest-badge">休薬期間（出血目安）：${restRangeText}</span>`;
+      }
+      if (consecutiveTake >= 120) {
+        html += `<div class="alert">120日連続服用に達しました。ピンク色の「休薬期間（4日間）」に従って休薬してください。</div>`;
+      } else if (consecutiveBleedAfter24 >= 3) {
+        html += `<div class="alert">25日目以降で3日連続の出血がありました。ピンク色の「休薬期間（4日間）」に従って休薬してください。</div>`;
+      } else if (consecutiveTake < 24 && restDays === 0) {
+        html += `<br><span style="font-size:12px;color:#666;">※24日目までは出血があっても休薬せず服用を続けます。</span>`;
+      }
+      document.getElementById('statusSummary').innerHTML = html;
+    }
+
+    function updateNavButtons() {
+      document.getElementById('prevBtn').disabled = (currentYear <= minYear && currentMonth === 0);
+      document.getElementById('nextBtn').disabled = (currentYear >= maxYear && currentMonth === 11);
+    }
+
+    function renderCalendar() {
+      updateNavButtons();
+      document.getElementById('monthLabel').textContent = `${currentYear}年 ${currentMonth + 1}月`;
+      const grid = document.getElementById('calendarGrid');
+      const frag = document.createDocumentFragment();
+
+      ['日', '月', '火', '水', '木', '金', '土'].forEach(w => {
+        const el = document.createElement('div');
+        el.className = 'dow';
+        el.textContent = w;
+        frag.appendChild(el);
+      });
+
+      const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+      const lastDate = new Date(currentYear, currentMonth + 1, 0).getDate();
+      const todayStr = formatDate(new Date());
+
+      for (let i = 0; i < firstDay; i++) {
+        const empty = document.createElement('div');
+        empty.className = 'day empty';
+        frag.appendChild(empty);
+      }
+
+      for (let d = 1; d <= lastDate; d++) {
+        const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const st = records[dateStr] || 0;
+        const isDay25 = dateStr === day25DateStr;
+        const isUrgentRest = !st && urgentRestDates.has(dateStr);
+        const isFutureRest = !st && !isUrgentRest && futureRestDates.has(dateStr);
+
+        const cell = document.createElement('div');
+        cell.className = 'day'
+          + (st ? ` st-${st}` : '')
+          + (isDay25 ? (st ? ' milestone-25' : ' milestone-25-future') : '')
+          + (isUrgentRest ? ' planned-rest-urgent' : '')
+          + (isFutureRest ? ' planned-rest-future' : '')
+          + (dateStr === todayStr ? ' today' : '');
+
+        if (isUrgentRest) {
+          cell.innerHTML = `<span>${d}</span><span class="sub-tag">休薬期間</span>`;
+        } else if (isFutureRest) {
+          cell.innerHTML = `<span>${d}</span><span class="sub-tag">休薬目安</span>`;
+        } else if (isDay25) {
+          cell.innerHTML = `<span>${d}</span><span class="sub-tag">25日目</span>`;
+        } else if (st === 3) {
+          cell.innerHTML = `<span>${d}</span><span class="sub-tag">休薬済</span>`;
+        } else if (st === 4) {
+          cell.innerHTML = `<span>${d}</span><span class="sub-tag">出血</span>`;
+        } else {
+          cell.textContent = d;
+        }
+
+        cell.onclick = () => openModal(dateStr);
+        frag.appendChild(cell);
+      }
+
+      grid.replaceChildren(frag);
+    }
+
+    function changeMonth(diff) {
+      let nextMonth = currentMonth + diff;
+      let nextYear = currentYear;
+      if (nextMonth < 0) { nextMonth = 11; nextYear--; }
+      if (nextMonth > 11) { nextMonth = 0; nextYear++; }
+      if (nextYear < minYear || nextYear > maxYear) return;
+      currentYear = nextYear;
+      currentMonth = nextMonth;
+      renderCalendar();
+    }
+
+    function openModal(dateStr) {
+      selectedDate = dateStr;
+      document.getElementById('modalDateLabel').textContent = dateStr;
+      document.getElementById('modalBg').style.display = 'flex';
+    }
+
+    function closeModal() {
+      document.getElementById('modalBg').style.display = 'none';
+    }
+
+    init();
+  </script>
+</body>
+</html>
