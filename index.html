@@ -1,109 +1,183 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ななの服薬カレンダー</title>
-  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-  <style>
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
-      background: #f6f7f9;
-      color: #222;
-      margin: 0;
-      padding: 14px;
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ななの服薬カレンダー</title>
+<style>
+body{font-family:sans-serif;background:#f6f7f9;color:#222;margin:0;padding:12px}
+.card{background:#fff;border-radius:10px;padding:12px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+h1{font-size:16px;margin:0 0 6px}
+.box{font-size:13px;line-height:1.6}
+.badge{display:inline-block;background:#fce4ec;color:#c2185b;padding:2px 8px;border-radius:4px;font-size:12px;font-weight:bold;margin-top:4px}
+.b25{display:inline-block;background:#e3f2fd;color:#1565c0;padding:2px 8px;border-radius:4px;font-size:12px;font-weight:bold;margin-top:4px}
+.nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.nav button{background:#eee;border:none;padding:5px 10px;border-radius:5px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.dow{font-size:11px;color:#666}
+.day{height:42px;border-radius:6px;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:12px;background:#f0f2f5;cursor:pointer}
+.empty{background:transparent;cursor:default}
+.today{outline:2px solid #06c755;font-weight:bold}
+.st-1{background:#d4edda;color:#155724}
+.st-2{background:#f8d7da;color:#721c24}
+.st-3{background:#f3e5f5;color:#6a1b9a}
+.st-4{background:#ffeeba;color:#856404}
+.m25{border:1.5px dashed #1976d2}
+.m25f{background:#e3f2fd;border:1.5px dashed #1976d2;color:#0d47a1}
+.r-urg{background:#fce4ec;border:1.5px solid #e91e63;color:#ad1457;font-weight:bold}
+.r-fut{background:#fff3e0;border:1px dashed #fb8c00;color:#e65100}
+.tag{font-size:8px;font-weight:bold;line-height:1}
+.leg{display:flex;flex-wrap:wrap;gap:4px;font-size:10px;margin-top:8px}
+.leg span{padding:2px 6px;border-radius:4px}
+.mbg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);justify-content:center;align-items:center}
+.modal{background:#fff;padding:16px;border-radius:10px;width:82%;max-width:300px}
+.modal button{display:block;width:100%;margin:6px 0;padding:10px;border:none;border-radius:6px;font-size:14px;font-weight:bold}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>ななの服薬カレンダー</h1>
+  <div id="sum" class="box">データ確認中...</div>
+</div>
+<div class="card">
+  <div class="nav">
+    <button onclick="move(-1)">◀ 前月</button>
+    <strong id="mlab"></strong>
+    <button onclick="move(1)">次月 ▶</button>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="leg">
+    <span class="st-1">服用</span>
+    <span class="st-2">服用+出血</span>
+    <span class="st-3">休薬済</span>
+    <span class="st-4">出血</span>
+    <span class="m25f">25日目</span>
+    <span class="r-urg">休薬確定</span>
+    <span class="r-fut">休薬目安(3回分)</span>
+  </div>
+</div>
+<div class="mbg" id="mbg" onclick="this.style.display='none'">
+  <div class="modal" onclick="event.stopPropagation()">
+    <strong id="mdate"></strong>
+    <button class="st-1" onclick="save(1)">服用した</button>
+    <button class="st-2" onclick="save(2)">服用した＋出血あり</button>
+    <button class="st-3" onclick="save(3)">休薬日</button>
+    <button class="st-4" onclick="save(4)">出血のみ</button>
+    <button style="background:#eee" onclick="save(0)">記録を消す</button>
+  </div>
+</div>
+<script>
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbzN2zIl4xcSsfM9E8GicNXuEVNDE9pdio3ZCgb_M5fCALLjUw8D2j4ToRfPz9GUffOZ/exec';
+const now = new Date();
+let y = now.getFullYear(), m = now.getMonth(), sel = '', rec = {}, urg = {}, fut = {}, d25 = '';
+
+function fmt(dt){return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`}
+function add(s,n){const p=s.split('-').map(Number);return fmt(new Date(p[0],p[1]-1,p[2]+n))}
+function jp(s){const p=s.split('-').map(Number);return `${p[1]}/${p[2]}`}
+
+function draw(){
+  const keys = Object.keys(rec).filter(k=>rec[k]>0).sort();
+  let take=0, bleed=0, rest=0, last='', c25='';
+  for(let i=0;i<keys.length;i++){
+    const k=keys[i], st=rec[k]; last=k;
+    if(st===1||st===2){
+      take++; rest=0;
+      if(take===25) c25=k;
+      bleed = (take>=25 && st===2) ? bleed+1 : 0;
+    }else if(st===3||st===4){
+      rest++;
+      if(rest>=4){take=0;bleed=0;c25=''}
     }
-    .card {
-      background: #fff;
-      border-radius: 12px;
-      padding: 14px;
-      margin-bottom: 12px;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+  urg={}; fut={}; d25='';
+  const base = last || fmt(now);
+  let rTxt='', fList=[], d25Txt='';
+
+  if(rest<4 && take>0){
+    if(c25){d25=c25; d25Txt=`25日目到達済(${jp(d25)}〜)`}
+    else if(take<25){d25=add(base,25-take); d25Txt=`25日目予定:${jp(d25)}`}
+  }
+
+  let end1='';
+  if(rest>0 && rest<4){
+    const rem=4-rest; end1=add(base,rem);
+    for(let i=1;i<=rem;i++) urg[add(base,i)]=1;
+    rTxt=`〜${jp(end1)}まで休薬中`;
+  }else if(take>=120 || bleed>=3){
+    end1=add(base,4);
+    for(let i=1;i<=4;i++) urg[add(base,i)]=1;
+    rTxt=`${jp(add(base,1))}〜${jp(end1)}(4日間)`;
+  }else{
+    const u=120-take; end1=add(base,u+4);
+    for(let i=1;i<=4;i++) fut[add(base,u+i)]='目安1';
+    rTxt=`1回目目安:${jp(add(base,u+1))}〜${jp(end1)}`;
+  }
+
+  let prev=end1;
+  for(let c=2;c<=3;c++){
+    const s=add(prev,121), e=add(prev,124);
+    for(let i=121;i<=124;i++) fut[add(prev,i)]=`目安${c}`;
+    fList.push(`${c}回目:${jp(s)}〜${jp(e)}`);
+    prev=e;
+  }
+
+  let html=`連続服用：<strong>${take}日目</strong> / 120日`;
+  if(d25Txt) html+=`<br><span class="b25">${d25Txt}</span>`;
+  html+=`<br><span class="badge">休薬期間：${rTxt}</span>`;
+  html+=`<div style="font-size:11px;color:#555;margin-top:4px">${fList.join(' / ')}</div>`;
+  document.getElementById('sum').innerHTML=html;
+
+  document.getElementById('mlab').textContent=`${y}年 ${m+1}月`;
+  const g=document.getElementById('grid'), f=document.createDocumentFragment();
+  ['日','月','火','水','木','金','土'].forEach(w=>{const e=document.createElement('div');e.className='dow';e.textContent=w;f.appendChild(e)});
+  const first=new Date(y,m,1).getDay(), lastD=new Date(y,m+1,0).getDate(), tod=fmt(now);
+  for(let i=0;i<first;i++){const e=document.createElement('div');e.className='day empty';f.appendChild(e)}
+  for(let d=1;d<=lastD;d++){
+    const ds=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const st=rec[ds]||0, is25=ds===d25, isU=!st&&urg[ds], fTag=(!st&&!isU)?fut[ds]:'';
+    const c=document.createElement('div');
+    c.className='day'+(st?` st-${st}`:'')+(is25?(st?' m25':' m25f'):'')+(isU?' r-urg':'')+(fTag?' r-fut':'')+(ds===tod?' today':'');
+    const sub = isU?'休薬':fTag?fTag:is25?'25日':st===3?'休薬済':st===4?'出血':'';
+    c.innerHTML = sub ? `<span>${d}</span><span class="tag">${sub}</span>` : d;
+    c.onclick=()=>{sel=ds;document.getElementById('mdate').textContent=ds;document.getElementById('mbg').style.display='flex'};
+    f.appendChild(c);
+  }
+  g.replaceChildren(f);
+}
+
+function move(n){
+  m+=n; if(m<0){m=11;y--} if(m>11){m=0;y++}
+  if(y<now.getFullYear()-1||y>now.getFullYear()+3)return;
+  draw();
+}
+
+async function load(){
+  draw(); // 先にカレンダー枠を即描画
+  const ctrl=new AbortController();
+  const tid=setTimeout(()=>ctrl.abort(),6000);
+  try{
+    const r=await fetch(GAS_URL,{signal:ctrl.signal});
+    const j=await r.json();
+    if(j.status==='ok'&&Array.isArray(j.data)){
+      rec={};
+      j.data.forEach(x=>{if(x&&x.date)rec[String(x.date).slice(0,10)]=Number(x.status)});
     }
-    h1 { font-size: 17px; margin: 0 0 8px; }
-    .status-box { font-size: 14px; line-height: 1.65; }
-    .rest-badge {
-      display: inline-block;
-      background: #fce4ec;
-      color: #c2185b;
-      border: 1px solid #f48fb1;
-      padding: 3px 9px;
-      border-radius: 6px;
-      font-size: 12px;
-      font-weight: bold;
-      margin-top: 6px;
-    }
-    .rest-future-list {
-      font-size: 12px;
-      color: #555;
-      margin-top: 5px;
-      line-height: 1.5;
-    }
-    .day25-badge {
-      display: inline-block;
-      background: #e3f2fd;
-      color: #1565c0;
-      border: 1px solid #90caf9;
-      padding: 3px 9px;
-      border-radius: 6px;
-      font-size: 12px;
-      font-weight: bold;
-      margin-top: 6px;
-    }
-    .alert {
-      background: #ffebee;
-      border-left: 4px solid #e53935;
-      padding: 9px 11px;
-      border-radius: 6px;
-      margin-top: 8px;
-      font-weight: bold;
-      font-size: 13px;
-      color: #b71c1c;
-    }
-    .cal-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 8px;
-    }
-    .cal-header button {
-      background: #eee;
-      border: none;
-      padding: 6px 12px;
-      border-radius: 6px;
-      font-size: 13px;
-      cursor: pointer;
-    }
-    .cal-header button:disabled {
-      opacity: 0.4;
-      cursor: default;
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      gap: 4px;
-      text-align: center;
-    }
-    .dow { font-size: 12px; color: #666; padding: 4px 0; }
-    .day {
-      height: 46px;
-      border-radius: 8px;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      font-size: 13px;
-      background: #f0f2f5;
-      cursor: pointer;
-      user-select: none;
-      box-sizing: border-box;
-    }
-    .day.empty { background: transparent; cursor: default; }
-    .day.today { outline: 2px solid #06c755; font-weight: bold; }
-    .st-1 { background: #d4edda; color: #155724; }
-    .st-2 { background: #f8d7da; color: #721c24; }
-    .st-3 { background: #f3e5f5; color: #6a1b9a; border: 1px solid #ce93d8; }
-    .st-4 { background: #ffeeba; color: #856404; }
-    .milestone-25 { border: 2px dashed #1976d2; }
-    .milestone-25-future { background: #e3f2fd; border: 1.5px dashed #1976d2; color: #0d47a1; }
-    .planned-rest-urgent { background: #fce4ec; border: 2px
+    draw();
+  }catch(e){
+    document.getElementById('sum').innerHTML='通信がタイムアウトしました。GASのURLまたはスプレッドシートを確認してください。';
+  }finally{clearTimeout(tid)}
+}
+
+async function save(st){
+  document.getElementById('mbg').style.display='none';
+  if(!sel)return;
+  if(st===0) delete rec[sel]; else rec[sel]=st;
+  draw(); // 画面は即座に反映
+  try{
+    await fetch(GAS_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'upsert',date:sel,status:st})});
+  }catch(e){alert('保存通信エラー')}
+}
+load();
+</script>
+</body>
+</html>
